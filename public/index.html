@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CloudWise — ABES Cloud Advisor</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f4f6fb; color: #1e293b; }
+    header { background: #1e3a8a; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    header h1 { margin: 0; font-size: 1.3rem; }
+    nav button { background: rgba(255,255,255,0.15); color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; margin-left: 6px; font-weight: 600; }
+    nav button.active { background: #fff; color: #1e3a8a; }
+    main { max-width: 1100px; margin: 20px auto; padding: 0 16px 40px; }
+    .card { background: #fff; border-radius: 10px; padding: 18px; margin-bottom: 18px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #475569; }
+    input[type="number"], input[type="text"], select { width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; }
+    .traffic-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; margin-top: 8px; }
+    @media (max-width: 760px) { .traffic-grid { grid-template-columns: repeat(6, 1fr); } }
+    .traffic-grid input { padding: 4px; text-align: center; font-size: 0.8rem; }
+    .btn { background: #2563eb; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .btn.secondary { background: #0f766e; }
+    .btn.outline { background: #fff; color: #1e3a8a; border: 1px solid #1e3a8a; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; align-items: center; }
+    .error { background: #fee2e2; color: #991b1b; padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; display: none; }
+    .success { background: #dcfce7; color: #166534; padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; display: none; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.92rem; }
+    th, td { border: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; }
+    th { background: #f8fafc; }
+    .badge { display: inline-block; background: #dbeafe; color: #1e40af; padding: 4px 10px; border-radius: 99px; font-weight: 700; font-size: 0.9rem; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 10px; }
+    .kpi { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; }
+    .kpi .val { font-size: 1.35rem; font-weight: 700; color: #0f172a; }
+    .hidden { display: none; }
+    .chart-box { position: relative; height: 300px; margin-top: 12px; }
+    @media print {
+      header nav, #workloadCard, .no-print { display: none !important; }
+      body { background: #fff; }
+      .card { box-shadow: none; border: 1px solid #cbd5e1; page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>CloudWise — ABES Cloud Advisor</h1>
+    <nav>
+      <button id="tabBtnEstimator" class="active" onclick="showTab('estimator')">Estimator</button>
+      <button id="tabBtnCompare" onclick="showTab('compare')">Saved & Compare</button>
+      <button id="tabBtnRules" onclick="showTab('rules')">How We Decide</button>
+    </nav>
+  </header>
+
+  <main>
+    <div id="errorBox" class="error"></div>
+    <div id="successBox" class="success"></div>
+
+    <!-- TAB 1: ESTIMATOR -->
+    <section id="tabEstimator">
+      <div class="card" id="workloadCard">
+        <h2 style="margin-top:0">1. Workload Configuration</h2>
+        <div class="grid">
+          <div>
+            <label>Preset Template</label>
+            <select id="templateSelect" onchange="applyTemplate(this.value)">
+              <option value="college_erp">College ERP (Daytime Peaks)</option>
+              <option value="food_delivery">Food Delivery (Lunch & Dinner)</option>
+              <option value="startup_saas">ABES Startup MVP (Steady)</option>
+              <option value="custom_ai_lab">Custom Linux / ML (OS Control)</option>
+            </select>
+          </div>
+          <div>
+            <label>Scenario Name (for saving)</label>
+            <input id="scenarioName" type="text" value="ABES ERP Simulation" />
+          </div>
+          <div>
+            <label>Active Users</label>
+            <input id="users" type="number" min="1" value="250" />
+          </div>
+          <div>
+            <label>Storage (GB)</label>
+            <input id="storageGb" type="number" min="0" value="120" />
+          </div>
+          <div>
+            <label>Data Transfer Out (GB/month)</label>
+            <input id="dataOutGb" type="number" min="0" value="200" />
+          </div>
+          <div>
+            <label>IaaS VM Size</label>
+            <select id="vmSize">
+              <option value="small">Small (₹4/hr, 100 req/s)</option>
+              <option value="medium" selected>Medium (₹8/hr, 200 req/s)</option>
+              <option value="large">Large (₹16/hr, 400 req/s)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:12px">
+          <label style="display:flex;align-items:center;gap:6px;margin:0">
+            <input id="osControl" type="checkbox" /> Needs OS-level control
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;margin:0">
+            <input id="dataOnCampus" type="checkbox" checked /> Data must stay on campus
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;margin:0">
+            <input id="sharedOrg" type="checkbox" /> Shared across partner colleges/startups
+          </label>
+        </div>
+
+        <label style="margin-top:14px">24-Hour Traffic Curve (req/s for Hour 0 to Hour 23)</label>
+        <div id="trafficInputs" class="traffic-grid"></div>
+
+        <div class="btn-row no-print">
+          <button class="btn" onclick="runEstimate()">Calculate Recommendation & Cost</button>
+          <button class="btn secondary" onclick="saveScenario()">Save & Get Shareable URL</button>
+          <button class="btn outline" onclick="window.print()">Export PDF Report</button>
+        </div>
+      </div>
+
+      <!-- RESULTS -->
+      <div id="resultsArea" class="hidden">
+        <div class="card">
+          <h2 style="margin-top:0">2. Recommendation</h2>
+          <div class="grid">
+            <div class="kpi">
+              <label>Recommended Service Model</label>
+              <div class="badge" id="recService"></div>
+              <p id="recServiceReason" style="margin:8px 0 0;font-size:0.9rem"></p>
+            </div>
+            <div class="kpi">
+              <label>Recommended Deployment Model</label>
+              <div class="badge" id="recDeploy"></div>
+              <p id="recDeployReason" style="margin:8px 0 0;font-size:0.9rem"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 style="margin-top:0">3. Monthly Cost Comparison (30-Day Month, INR)</h2>
+          <table>
+            <thead>
+              <tr><th>Model</th><th>Compute (₹)</th><th>Storage (₹)</th><th>Transfer Out (₹)</th><th>Total / Month (₹)</th></tr>
+            </thead>
+            <tbody id="costTableBody"></tbody>
+          </table>
+          <p id="mixedNote" style="margin-top:10px;font-weight:600;color:#0f766e"></p>
+        </div>
+
+        <div class="card">
+          <h2 style="margin-top:0">4. Elasticity Simulator (24-Hour Curve & 1-Hour Scale-Up Delay)</h2>
+          <div class="kpi-grid">
+            <div class="kpi"><label>Fixed Peak Instances</label><div class="val" id="kpiFixed"></div></div>
+            <div class="kpi"><label>Over-Provisioning Waste</label><div class="val" id="kpiWaste"></div></div>
+            <div class="kpi"><label>Monthly Savings by Scaling</label><div class="val" id="kpiSaved"></div></div>
+            <div class="kpi"><label>SLA Breach Hours (Delay)</label><div class="val" id="kpiBreach" style="color:#dc2626"></div></div>
+          </div>
+          <div class="chart-box"><canvas id="elasticityChart"></canvas></div>
+        </div>
+
+        <div class="card">
+          <h2 style="margin-top:0">5. Break-Even Analysis: On-Premise vs Cheapest Cloud (48 Months)</h2>
+          <p id="breakEvenSummary" style="font-weight:600"></p>
+          <div class="chart-box"><canvas id="breakEvenChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: SAVED & COMPARE -->
+    <section id="tabCompare" class="hidden">
+      <div class="card">
+        <h2 style="margin-top:0">Side-by-Side Scenario Comparison</h2>
+        <div class="grid">
+          <div>
+            <label>Scenario A</label>
+            <select id="compareA" onchange="renderComparison()"></select>
+          </div>
+          <div>
+            <label>Scenario B</label>
+            <select id="compareB" onchange="renderComparison()"></select>
+          </div>
+        </div>
+        <div id="compareResult" style="margin-top:14px"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">All Saved Scenarios</h3>
+        <table>
+          <thead><tr><th>Name</th><th>Recommended</th><th>Best Monthly Cost</th><th>Share Link</th></tr></thead>
+          <tbody id="savedListBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: HOW WE DECIDE -->
+    <section id="tabRules" class="hidden">
+      <div class="card">
+        <h2 style="margin-top:0">How We Decide (Recommendation Rules & Rate Card)</h2>
+        <h3>Deployment Model Rules</h3>
+        <ul>
+          <li><strong>Hybrid Cloud:</strong> Chosen if <em>Data must stay on campus</em> AND traffic is spiky (peak-to-average ≥ 2.5x or peak exceeds 1 on-prem server capacity of 280 req/s at 70% target utilisation).</li>
+          <li><strong>Private Cloud:</strong> Chosen if <em>Data must stay on campus</em> and traffic is steady enough to run locally.</li>
+          <li><strong>Community Cloud:</strong> Chosen if data does not need to stay on campus and the workload is <em>shared across partner colleges/startups</em>.</li>
+          <li><strong>Public Cloud:</strong> Default when data can live off-campus, providing pay-as-you-go elasticity with zero hardware capex.</li>
+        </ul>
+        <h3>Service Model Rules</h3>
+        <ul>
+          <li><strong>IaaS:</strong> Mandatory when <em>OS-level control</em> is checked. Also recommended if the cheapest IaaS option beats PaaS by more than 15%.</li>
+          <li><strong>SaaS:</strong> Recommended when no OS control is needed and ₹150/user/month is cheaper than both PaaS and IaaS.</li>
+          <li><strong>PaaS:</strong> Default when no OS control is needed — scales 1 instance at a time (150 req/s @ ₹6/hr) with zero OS administration.</li>
+        </ul>
+        <h3>System Parameters (from <code>lib/config.js</code>)</h3>
+        <ul>
+          <li>Target utilisation: <strong>70% per instance</strong></li>
+          <li>Minimum instances: <strong>1 at every hour</strong></li>
+          <li>Scale-up delay: <strong>1 hour</strong> (new instance serves traffic starting next hour; any hour where running &lt; needed is an SLA breach)</li>
+          <li>Formula: <code>max(1, ceil(req_per_sec / (instance_capacity × 0.70)))</code></li>
+        </ul>
+        <h3>ABES Cloud Rate Card</h3>
+        <table>
+          <thead><tr><th>Option</th><th>Price</th><th>Capacity</th></tr></thead>
+          <tbody>
+            <tr><td>IaaS VM Small (2 vCPU, 4 GB)</td><td>₹4 / hour</td><td>100 req/s</td></tr>
+            <tr><td>IaaS VM Medium (4 vCPU, 8 GB)</td><td>₹8 / hour</td><td>200 req/s</td></tr>
+            <tr><td>IaaS VM Large (8 vCPU, 16 GB)</td><td>₹16 / hour</td><td>400 req/s</td></tr>
+            <tr><td>Reserved IaaS (any size)</td><td>40% off, charged for all 720 hrs/month</td><td>Same as on-demand</td></tr>
+            <tr><td>PaaS App Instance</td><td>₹6 / hour (scales 1 at a time)</td><td>150 req/s</td></tr>
+            <tr><td>SaaS Subscription</td><td>₹150 / user / month</td><td>Unlimited</td></tr>
+            <tr><td>On-Premise Server (= VM Large)</td><td>₹2,40,000 over 36 mo + ₹3,000/mo upkeep</td><td>400 req/s</td></tr>
+            <tr><td>Storage / Data Transfer Out</td><td>₹2 / GB-month &nbsp;|&nbsp; ₹5 / GB</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
