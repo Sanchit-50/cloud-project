@@ -42,13 +42,11 @@ If all 800 ABES students open CloudWise simultaneously:
 
 ### Run Locally
 ```bash
-git clone <YOUR_GITHUB_REPO_URL>
-cd cloudwise
+git clone https://github.com/Sanchit-50/cloud-project.git
+cd cloud-project
 npm install
 cp .env.example .env   # Fill in DATABASE_URL and ROLL_NO
 npm start              # Opens at http://localhost:3000
-git clone https://github.com/Sanchit-50/cloud-project.git
-cd cloud-project
 ```
 
 ### Environment Variables (`.env.example`)
@@ -82,6 +80,6 @@ cd cloud-project
 - **Health Check:** https://cloud-project-ten-smoky.vercel.app/health
 - **GitHub Repository:** https://github.com/Sanchit-50/cloud-project
 - **Demo Video (2–3 min):** https://drive.google.com/file/d/1VO4i3kxXlScD6GYwVr8_DboeW7TAicjK/view
-- 
+
 ## 8. Declaration
 I declare that this project is my own individual work completed within the 48-hour hackathon window, and I can explain every file and calculation. AI tools (Gemini) were used for boilerplate code drafting and documentation structure, and all formulas and deployments were independently verified and tested by me.
